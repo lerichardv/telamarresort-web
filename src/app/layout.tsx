@@ -23,6 +23,15 @@ const outfit = Outfit({
 export const metadata: Metadata = {
   title: "Telamar Resort | Luxury Beach Resort in Tela, Honduras",
   description: "Experience modern tropical luxury at Telamar Resort. Discover beach villas, all-inclusive packages, mountain biking trails, and Caribbean comfort in Tela, Honduras.",
+  icons: {
+    icon: [
+      { url: "/images/favicon.ico" },
+      { url: "/images/favicon-16x16.png", sizes: "16x16", type: "image/png" },
+      { url: "/images/favicon-32x32.png", sizes: "32x32", type: "image/png" },
+    ],
+    apple: "/images/apple-touch-icon.png",
+  },
+  manifest: "/images/site.webmanifest",
 };
 
 export default function RootLayout({

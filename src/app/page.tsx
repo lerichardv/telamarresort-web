@@ -4,6 +4,7 @@ import React, { useState, useEffect, useRef } from "react";
 import Counter from "@/components/Counter";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Lenis from "lenis";
 import {
 	Calendar,
 	Users,
@@ -158,217 +159,217 @@ export default function Home() {
 		});
 	}, [currentSlide]);
 
-	// GSAP ScrollTrigger animations on scroll
+	// GSAP ScrollTrigger & Lenis animations on scroll
 	useEffect(() => {
 		gsap.registerPlugin(ScrollTrigger);
 
-		let smoother: any = null;
-		let ctx: any = null;
+		// Initialize Lenis smooth scroll
+		const lenis = new Lenis({
+			duration: 1.2,
+			easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)), // smooth exponential easing
+		});
 
-		// Dynamically import ScrollSmoother only in the browser (client-side) to prevent SSR compilation errors
-		import("@/lib/ScrollSmoother").then((module) => {
-			const ScrollSmoother = module.ScrollSmoother;
-			gsap.registerPlugin(ScrollTrigger, ScrollSmoother);
+		// Synchronize Lenis scrolling with ScrollTrigger
+		lenis.on("scroll", ScrollTrigger.update);
 
-			ctx = gsap.context(() => {
-				// Initialize ScrollSmoother
-				smoother = ScrollSmoother.create({
-					wrapper: "#smooth-wrapper",
-					content: "#smooth-content",
-					smooth: 1.5, // 1.5s delay smoothing for luxury feel
-					effects: true, // Enables data-speed / data-lag features
+		const raf = (time: number) => {
+			lenis.raf(time);
+			requestAnimationFrame(raf);
+		};
+		requestAnimationFrame(raf);
+
+		gsap.ticker.lagSmoothing(0);
+
+		const ctx = gsap.context(() => {
+			// Page Load Intro Timeline (Curtain Reveal + Hero Text Entrance + Initial Zoom)
+			if (curtainRef.current) {
+				const introTl = gsap.timeline();
+				
+				// Curtain slides up from bottom to top, revealing background
+				introTl.to(curtainRef.current, {
+					yPercent: -100,
+					duration: 1.4,
+					ease: "power4.inOut",
+					onComplete: () => {
+						if (curtainRef.current) {
+							curtainRef.current.style.display = "none";
+						}
+					}
 				});
 
-				// Page Load Intro Timeline (Curtain Reveal + Hero Text Entrance + Initial Zoom)
-				if (curtainRef.current) {
-					const introTl = gsap.timeline();
-					
-					// Curtain slides up from bottom to top, revealing background
-					introTl.to(curtainRef.current, {
-						yPercent: -100,
-						duration: 1.4,
-						ease: "power4.inOut",
-						onComplete: () => {
-							if (curtainRef.current) {
-								curtainRef.current.style.display = "none";
-							}
-						}
-					});
-
-					// Hero text stagger entrance
-					if (heroTextRef.current) {
-						introTl.fromTo(
-							heroTextRef.current.children,
-							{ y: 30, opacity: 0 },
-							{ y: 0, opacity: 1, duration: 0.8, stagger: 0.1, ease: "power3.out" },
-							"-=0.5" // Starts slightly before curtain finishes sliding up
-						);
-					}
-
-					// Hero initial image zoom-out
-					const activeSlideImg = document.querySelector<HTMLImageElement>(".hero-slide-img");
-					if (activeSlideImg) {
-						introTl.fromTo(
-							activeSlideImg,
-							{ scale: 1.15 },
-							{ scale: 1, duration: 6.5, ease: "power1.out" },
-							"-=0.9" // Starts as curtain moves up
-						);
-					}
+				// Hero text stagger entrance
+				if (heroTextRef.current) {
+					introTl.fromTo(
+						heroTextRef.current.children,
+						{ y: 30, opacity: 0 },
+						{ y: 0, opacity: 1, duration: 0.8, stagger: 0.1, ease: "power3.out" },
+						"-=0.5" // Starts slightly before curtain finishes sliding up
+					);
 				}
 
-				// 1. Nosotros Section - Mask Reveal & Pinning
-				if (nosotrosContainerRef.current && nosotrosMaskRef.current) {
-					const tl = gsap.timeline({
-						scrollTrigger: {
-							trigger: nosotrosContainerRef.current,
-							start: "top top",
-							end: "+=150%",
-							scrub: 1,
-							pin: true,
-							anticipatePin: 1,
-							invalidateOnRefresh: true,
-						}
-					});
-
-					tl.fromTo(
-						nosotrosMaskRef.current,
-						{
-							clipPath: "inset(40% 40% 40% 40%)",
-							WebkitClipPath: "inset(40% 40% 40% 40%)",
-						},
-						{
-							clipPath: "inset(0% 0% 0% 0%)",
-							WebkitClipPath: "inset(0% 0% 0% 0%)",
-							ease: "none",
-						}
+				// Hero initial image zoom-out
+				const activeSlideImg = document.querySelector<HTMLImageElement>(".hero-slide-img");
+				if (activeSlideImg) {
+					introTl.fromTo(
+						activeSlideImg,
+						{ scale: 1.15 },
+						{ scale: 1, duration: 6.5, ease: "power1.out" },
+						"-=0.9" // Starts as curtain moves up
 					);
-
-					tl.fromTo(
-						".gsap-nosotros-left",
-						{ y: 50, opacity: 0 },
-						{ y: 0, opacity: 1, ease: "power2.out" },
-						"-=0.4"
-					);
-
-					tl.fromTo(
-						".gsap-nosotros-right",
-						{ y: 50, opacity: 0 },
-						{ y: 0, opacity: 1, ease: "power2.out" },
-						"-=0.3"
-					);
-
-					// Trigger counters exactly as the right content starts appearing (aligned with the right column fade-in start)
-					tl.call(() => {
-						setCountersActive(true);
-					}, undefined, "-=0.3");
 				}
+			}
 
-				// 2. Habitaciones Section
-				gsap.fromTo(".gsap-rooms-header",
-					{ y: 30, opacity: 0 },
-					{
-						y: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
-							trigger: "#habitaciones",
-							start: "top 65%",
-							toggleActions: "play none none none"
-						}
+			// 1. Nosotros Section - Mask Reveal & Pinning
+			if (nosotrosContainerRef.current && nosotrosMaskRef.current) {
+				const tl = gsap.timeline({
+					scrollTrigger: {
+						trigger: nosotrosContainerRef.current,
+						start: "top top",
+						end: "+=150%",
+						scrub: 1,
+						pin: true,
+						anticipatePin: 1,
+						invalidateOnRefresh: true,
 					}
-				);
-				gsap.fromTo(".gsap-rooms-grid > div",
-					{ y: 40, opacity: 0 },
-					{
-						y: 0, opacity: 1, duration: 0.6, stagger: 0.15, ease: "power2.out", scrollTrigger: {
-							trigger: ".gsap-rooms-grid",
-							start: "top 70%",
-							toggleActions: "play none none none"
-						}
-					}
-				);
+				});
 
-				// 3. Actividades Section
-				gsap.fromTo(".gsap-act-header",
-					{ y: 30, opacity: 0 },
+				tl.fromTo(
+					nosotrosMaskRef.current,
 					{
-						y: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
-							trigger: "#actividades",
-							start: "top 65%",
-							toggleActions: "play none none none"
-						}
-					}
-				);
-				gsap.fromTo(".gsap-act-grid > div",
-					{ y: 40, opacity: 0 },
+						clipPath: "inset(40% 40% 40% 40%)",
+						WebkitClipPath: "inset(40% 40% 40% 40%)",
+					},
 					{
-						y: 0, opacity: 1, duration: 0.6, stagger: 0.15, ease: "power2.out", scrollTrigger: {
-							trigger: ".gsap-act-grid",
-							start: "top 70%",
-							toggleActions: "play none none none"
-						}
+						clipPath: "inset(0% 0% 0% 0%)",
+						WebkitClipPath: "inset(0% 0% 0% 0%)",
+						ease: "none",
 					}
 				);
 
-				// 4. Paquetes Section
-				gsap.fromTo(".gsap-pkg-card",
-					{ y: 40, opacity: 0 },
-					{
-						y: 0, opacity: 1, duration: 0.8, stagger: 0.2, ease: "power2.out", scrollTrigger: {
-							trigger: "#paquetes",
-							start: "top 65%",
-							toggleActions: "play none none none"
-						}
-					}
+				tl.fromTo(
+					".gsap-nosotros-left",
+					{ y: 50, opacity: 0 },
+					{ y: 0, opacity: 1, ease: "power2.out" },
+					"-=0.4"
 				);
 
-				// 5. Nuestro Personal Section
-				gsap.fromTo(".gsap-pers-left",
-					{ x: -50, opacity: 0 },
-					{
-						x: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
-							trigger: "#personal",
-							start: "top 65%",
-							toggleActions: "play none none none"
-						}
-					}
-				);
-				gsap.fromTo(".gsap-pers-grid > div",
-					{ y: 40, opacity: 0 },
-					{
-						y: 0, opacity: 1, duration: 0.6, stagger: 0.15, ease: "power2.out", scrollTrigger: {
-							trigger: ".gsap-pers-grid",
-							start: "top 70%",
-							toggleActions: "play none none none"
-						}
-					}
+				tl.fromTo(
+					".gsap-nosotros-right",
+					{ y: 50, opacity: 0 },
+					{ y: 0, opacity: 1, ease: "power2.out" },
+					"-=0.3"
 				);
 
-				// 6. Contacto Section
-				gsap.fromTo(".gsap-contact-left",
-					{ x: -50, opacity: 0 },
-					{
-						x: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
-							trigger: "#contacto",
-							start: "top 65%",
-							toggleActions: "play none none none"
-						}
+				// Trigger counters exactly as the right content starts appearing (aligned with the right column fade-in start)
+				tl.call(() => {
+					setCountersActive(true);
+				}, undefined, "-=0.3");
+			}
+
+			// 2. Habitaciones Section
+			gsap.fromTo(".gsap-rooms-header",
+				{ y: 30, opacity: 0 },
+				{
+					y: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
+						trigger: "#habitaciones",
+						start: "top 65%",
+						toggleActions: "play none none none"
 					}
-				);
-				gsap.fromTo(".gsap-contact-right",
-					{ x: 50, opacity: 0 },
-					{
-						x: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
-							trigger: "#contacto",
-							start: "top 65%",
-							toggleActions: "play none none none"
-						}
+				}
+			);
+			gsap.fromTo(".gsap-rooms-grid > div",
+				{ y: 40, opacity: 0 },
+				{
+					y: 0, opacity: 1, duration: 0.6, stagger: 0.15, ease: "power2.out", scrollTrigger: {
+						trigger: ".gsap-rooms-grid",
+						start: "top 70%",
+						toggleActions: "play none none none"
 					}
-				);
-			});
+				}
+			);
+
+			// 3. Actividades Section
+			gsap.fromTo(".gsap-act-header",
+				{ y: 30, opacity: 0 },
+				{
+					y: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
+						trigger: "#actividades",
+						start: "top 65%",
+						toggleActions: "play none none none"
+					}
+				}
+			);
+			gsap.fromTo(".gsap-act-grid > div",
+				{ y: 40, opacity: 0 },
+				{
+					y: 0, opacity: 1, duration: 0.6, stagger: 0.15, ease: "power2.out", scrollTrigger: {
+						trigger: ".gsap-act-grid",
+						start: "top 70%",
+						toggleActions: "play none none none"
+					}
+				}
+			);
+
+			// 4. Paquetes Section
+			gsap.fromTo(".gsap-pkg-card",
+				{ y: 40, opacity: 0 },
+				{
+					y: 0, opacity: 1, duration: 0.8, stagger: 0.2, ease: "power2.out", scrollTrigger: {
+						trigger: "#paquetes",
+						start: "top 65%",
+						toggleActions: "play none none none"
+					}
+				}
+			);
+
+			// 5. Nuestro Personal Section
+			gsap.fromTo(".gsap-pers-left",
+				{ x: -50, opacity: 0 },
+				{
+					x: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
+						trigger: "#personal",
+						start: "top 65%",
+						toggleActions: "play none none none"
+					}
+				}
+			);
+			gsap.fromTo(".gsap-pers-grid > div",
+				{ y: 40, opacity: 0 },
+				{
+					y: 0, opacity: 1, duration: 0.6, stagger: 0.15, ease: "power2.out", scrollTrigger: {
+						trigger: ".gsap-pers-grid",
+						start: "top 70%",
+						toggleActions: "play none none none"
+					}
+				}
+			);
+
+			// 6. Contacto Section
+			gsap.fromTo(".gsap-contact-left",
+				{ x: -50, opacity: 0 },
+				{
+					x: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
+						trigger: "#contacto",
+						start: "top 65%",
+						toggleActions: "play none none none"
+					}
+				}
+			);
+			gsap.fromTo(".gsap-contact-right",
+				{ x: 50, opacity: 0 },
+				{
+					x: 0, opacity: 1, duration: 0.8, ease: "power2.out", scrollTrigger: {
+						trigger: "#contacto",
+						start: "top 65%",
+						toggleActions: "play none none none"
+					}
+				}
+			);
 		});
 
 		return () => {
 			if (ctx) ctx.revert();
-			if (smoother) smoother.kill();
+			if (lenis) lenis.destroy();
 		};
 	}, []);
 
@@ -384,8 +385,7 @@ export default function Home() {
 	};
 
 	return (
-		<div id="smooth-wrapper" className="min-h-screen bg-[#00081d] text-zinc-100 font-sans overflow-x-hidden">
-			<div id="smooth-content">
+		<div className="min-h-screen bg-[#00081d] text-zinc-100 font-sans overflow-x-hidden">
 
 
 
@@ -906,7 +906,6 @@ export default function Home() {
 			{/* Nested Footer to scroll smoothly with the page content */}
 			<Footer />
 
-			</div>
 		</div>
 	);
 }
