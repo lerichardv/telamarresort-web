@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Outfit } from "next/font/google";
+import Script from "next/script";
 import "./globals.css";
 import Header from "@/components/Header";
 
@@ -49,6 +50,19 @@ export default function RootLayout({
         <main className="flex-1">
           {children}
         </main>
+        <Script
+          src="https://www.googletagmanager.com/gtag/js?id=G-D86MJ1NXXN"
+          strategy="afterInteractive"
+        />
+        <Script id="google-analytics" strategy="afterInteractive">
+          {`
+            window.dataLayer = window.dataLayer || [];
+            function gtag(){dataLayer.push(arguments);}
+            gtag('js', new Date());
+
+            gtag('config', 'G-D86MJ1NXXN');
+          `}
+        </Script>
       </body>
     </html>
   );
